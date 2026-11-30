@@ -10,11 +10,11 @@ Every step assumes the mechanism exists in the target. When the survey shows it 
 
 | The target has no… | Then |
 | --- | --- |
-| database | Set `database: null` in `task-env.config.mjs`. Skip the worktree guard and the database MCP server. Step 5 is done when `task up` and `task down` give a worktree its own ports and processes. |
-| long-running services (a library, a CLI) | Skip `task-env` and `dev:status`. Keep `worktree-setup.sh` for dependencies and local config. The verifier exercises the product through its tests, a sample project, or the CLI itself. |
-| user-facing surface | Skip the drive skills. Route verification in `orchestrate` to whatever exercises the product end to end. |
+| database | Set `database: null` in `task-env.config.mjs`. Skip the worktree guard and the database MCP server. Leave `MIGRATION_PATHS` and `MAIN_UPDATE_PATHS` empty in `repo.conf`. Step 5 is done when `task up` and `task down` give a worktree its own ports and processes. |
+| long-running services (a library, a CLI) | Skip `task-env` and `dev:status`, and delete the `task-env.mjs down` step from `worktree-teardown.sh`. Keep `worktree-setup.sh` for dependencies and local config. The verifier exercises the product through its tests, a sample project, or the CLI itself. |
+| user-facing surface | Skip the drive skills. Route verification in `full-send` to whatever exercises the product end to end. |
 | issue tracker | Skip the tracker skill and `start`. Acceptance criteria live in the pull request description, and commit subjects use `<area>:` only (set `ISSUE_KEY_RE` to a pattern nothing matches). |
-| separate integration branch (pull requests into `main`) | Set the integration branch to `main`. Agents land through pull requests instead of direct pushes: adapt orchestrate's Land step, and leave `PROTECTED_BRANCHES` empty, relying on server-side branch protection. |
+| separate integration branch (pull requests into `main`) | Set the integration branch to `main`. Agents land through pull requests instead of direct pushes: replace `land` in full-send's Land step with opening and merging a pull request, and leave `PROTECTED_BRANCHES` empty, relying on server-side branch protection. |
 | harness with cross-lab dispatch | Follow the fallback in [guides/harness.md](guides/harness.md#using-another-harness) everywhere review is required. |
 
 
@@ -87,13 +87,13 @@ Add `.task/` to the target's `.gitignore`. The environment manager keeps process
 Read [guides/environments.md](guides/environments.md) and [guides/tools.md](guides/tools.md).
 
 1. Write the shared-resources list from your survey.
-2. Fill `task-env.config.mjs` and `worktree-setup.sh`. Expose the commands through the target's task runner as `task`, `dev:status`, `check`, and `main:update`, or as the closest names the target's conventions allow.
+2. Fill `task-env.config.mjs`, `worktree-setup.sh`, and `worktree-teardown.sh`. Expose the commands through the target's task runner as `task`, `dev:status`, `check`, `land`, and `main:update`, or as the closest names the target's conventions allow.
 3. Add the worktree guard to the app's env loading, so database and job entry points refuse to run in a worktree until `task up` has run. This is the step that most often gets skipped. Do not skip it.
-4. Fill `repo.conf`. Add the wiring for `hooks/pre-push` and `hooks/commit-msg` to the target's hook manager config, but do not install them in your checkout: they would refuse this adoption's own mixed branch. The person installs them after the merge.
+4. Fill `repo.conf`, including its Landing section. Add the wiring for `hooks/pre-push` and `hooks/commit-msg` to the target's hook manager config, but do not install them in your checkout: they would refuse this adoption's own mixed branch. The person installs them after the merge.
 5. Add the checks (`check-markdown-links`, `check-mcp-parity`, and the subject check) to the target's `check` command and to CI.
 6. Walk every warning from the survey's existing context. For each, try rung 1 (eliminate) and rung 2 (catch) before it may become text in step 6. Record which rung each one took.
 
-**Done when** `task up test_adoption` and `task down test_adoption` succeed in a scratch worktree of the target, `dev:status` reports correctly in both checkouts, the guard refuses a database command in a worktree before `up` (if the target has a database), and the self-tests pass.
+**Done when** `task up` and `task down` succeed in a scratch worktree of the target, `worktree-teardown.sh` leaves nothing running there, `land --dry-run` reports what it would push, `dev:status` reports correctly in both checkouts, the guard refuses a database command in a worktree before `up` (if the target has a database), and the self-tests pass.
 
 ## 6. Write the context
 
@@ -109,9 +109,9 @@ Read [guides/context.md](guides/context.md) and the [writing-for-agents](starter
 
 ## 7. Fill the skills
 
-Read [guides/skills.md](guides/skills.md) and [guides/orchestration.md](guides/orchestration.md).
+Read [guides/skills.md](guides/skills.md) and [guides/full-send.md](guides/full-send.md).
 
-- Fill `orchestrate`, above all its Shared resources section.
+- Fill `full-send`, above all its Shared resources section, and `review-loop`.
 - Fill each drive skill. Start each one up for real: launch the surface, sign in, and drive one flow, and write down only what it took. Leave its Gotchas list nearly empty. It grows from real stumbles.
 - Fill the tracker skill. Build the tracker CLI's `start <KEY>` command if the target lacks one: it moves the issue, assigns the agents' account, and prints the description and every comment.
 - Fill the QA section of `writing-for-humans`.
@@ -121,13 +121,13 @@ Read [guides/skills.md](guides/skills.md) and [guides/orchestration.md](guides/o
 
 ## 8. Configure the harness
 
-- Register `worktree-setup.sh` to run when the harness creates a worktree. In T3 Code, that is a project script with "run on worktree create".
+- Register `worktree-setup.sh` to run when the harness creates a worktree, and `worktree-teardown.sh` to run when a thread settles. In T3 Code, the starter's `t3.json` does both: fill its icon path, or delete that key.
 - Fill `.claude/settings.json`: replace `main` in every deny rule with the protected branch from `repo.conf`, and fill the production command. These rules add to the hook and to server-side branch protection; they do not replace either.
-- **On another harness**, replace every T3 tool name with your harness's equivalent, using the map in [guides/harness.md](guides/harness.md). Search the whole target, not only the skills: `AGENTS.md` names `delegate_task` for review, and the verify step below requires cross-lab review.
+- **On another harness**, replace every T3 tool name with your harness's equivalent, using the map in [guides/harness.md](guides/harness.md). Search the whole target, not only the skills: the review-loop and full-send skills name `delegate_task`, and the verify step below requires cross-lab review.
 - Fill `.mcp.json` and `.codex/config.toml` with the same servers: the tracker MCP and a database tool scoped to the checkout, if the target has a database.
 - If the agents need their own tracker account or test login, and creating it requires a person, write a wizard for it with the [wizard](starter/.agents/skills/wizard/SKILL.md) skill rather than a prose list of steps.
 
-**Done when** `check-mcp-parity` passes and the settings file is valid JSON.
+**Done when** `check-mcp-parity` passes, and the settings file and `t3.json` are valid JSON.
 
 ## 9. Verify
 

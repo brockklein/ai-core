@@ -1,0 +1,20 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "iconPath": "[[FILL: a path to the project's icon image, or delete this key]]",
+  "defaultThreadEnvMode": "worktree",
+  "scripts": [
+    {
+      "name": "Worktree setup",
+      "command": "tooling/worktree-setup.sh",
+      "icon": "play",
+      "runOnWorktreeCreate": true,
+      "async": false
+    },
+    {
+      "name": "Worktree teardown",
+      "command": "tooling/worktree-teardown.sh",
+      "icon": "configure",
+      "runOnSettle": true
+    }
+  ]
+}

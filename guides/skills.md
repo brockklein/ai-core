@@ -5,7 +5,7 @@ A skill is a folder under `.agents/skills/` with a `SKILL.md` and any supporting
 ## Two ways to invoke a skill
 
 - **Model-invoked.** The skill's `description` stays in context, so the agent can reach for it on its own, and other skills can name it. Use this when an agent must find the skill without being told. The description is a pointer: front-load the trigger word, and give one trigger per distinct case.
-- **User-invoked.** `disable-model-invocation: true` hides the skill from the agent until a person types its name. Use this for heavy procedures that should start only on purpose, such as orchestration. It costs no context, but a person must remember it exists.
+- **User-invoked.** `disable-model-invocation: true` hides the skill from the agent until a person types its name. Use this for heavy procedures that should start only on purpose, such as full send. It costs no context, but a person must remember it exists.
 
 For Codex, `agents/openai.yaml` in the skill folder sets the display name and turns off implicit invocation for a user-invoked skill.
 
@@ -34,9 +34,13 @@ Agents run a wizard only with `--help` or `--list`. Wizards are for a person at 
 
 ## Template skills: fill for your project
 
-### orchestrate
+### full-send
 
-The coordinator's procedure. It is mostly generic: fill the commands, the environment types, and the shared resources. See [Orchestration](orchestration.md).
+The procedure for one agent that takes one issue from start to landed, unattended. It is mostly generic: fill the commands, the surfaces, and the shared resources. See [Full send](full-send.md).
+
+### review-loop
+
+The cross-lab review: fresh read-only reviewers from the other lab, in up to three rounds, with a ledger of findings. It is model-invoked, so any agent can reach it before it lands a change, and full send uses it as its review step. Fill only the integration branch, the check command, and the reviewer models.
 
 ### drive-app
 
@@ -44,7 +48,7 @@ How a verifier uses the running product. Make one copy per surface that is drive
 
 What to put in it:
 
-- **Start from the assignment.** The verifier already has an environment and a device. This skill never starts or tears down stacks: that belongs to the orchestrate skill, so the two can't disagree. Keep one line for an agent working without a coordinator.
+- **Find the stack.** The verifier usually gets URLs and ports in its brief. Otherwise it starts the worktree's stack with `task up`. It never takes the stack down: the worktree's teardown does that when the thread settles.
 - **Launch.** The exact commands to serve this surface on this checkout's ports, how to tell it is ready, and what a code change needs to appear (reload, rebuild, relaunch).
 - **Open.** The tool recipe: an isolated browser profile in a new tab, or the assigned device.
 - **Sign in.** Credentials from the brief, or a command that creates the agent's account. Name what the screen shows once signed in. A sign-in wall means blocked, not passed.

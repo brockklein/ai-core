@@ -51,7 +51,7 @@ description: [[FILL: "Working in the <tracker> project <KEY>. Use when starting 
 
 ## Working an issue
 
-1. **Start.** Run `[[FILL: task runner]] tracker -- start <KEY>` as your first action on an issue. It prints the issue and its comments. The comments are part of the brief, so read them all. Under the `orchestrate` skill, the orchestrator runs this step, and subagents leave the issue's status and assignee alone.
+1. **Start.** Run `[[FILL: task runner]] tracker -- start <KEY>` as your first action on an issue. It prints the issue and its comments. The comments are part of the brief, so read them all. A subagent you dispatch leaves the issue's status and assignee alone.
 2. **Commit** with the subject `<KEY>: <subject>`, the key first. Context changes on a `context/<topic>` branch use the key too. A commit with no leading key moves nothing, so move its issue by hand.
 3. **QA comment.** One is owed once the issue reaches [[FILL: the status that hands it to a person]]. Read the existing comments, then take the one branch that applies:
    - no QA comment yet: write the full one;

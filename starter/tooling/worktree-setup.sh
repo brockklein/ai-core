@@ -15,7 +15,7 @@
 # directory mixes dev config with a release key, list the dev file alone, never the directory.
 #
 # The copied env files still name the main checkout's ports and database. That's deliberate: app
-# code refuses to run in a worktree until `node tooling/task-env.mjs up <name>` gives it its own
+# code refuses to run in a worktree until `node tooling/task-env.mjs up` gives it its own
 # (see assertTaskEnvironment in task-env.mjs).
 #
 # A file the worktree already has stays as it is, so a rerun keeps local edits.

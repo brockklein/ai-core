@@ -4,19 +4,22 @@
  * the dev services running on them, so several agents can run the app side by side, one per git
  * worktree, without taking each other's ports or migrating each other's data.
  *
- *   node tooling/task-env.mjs up <name> [--client-only]
+ *   node tooling/task-env.mjs up [<name>] [--client-only]
  *       Gives this worktree the task <name> and (re)starts its services. Rerun it freely: it stops
- *       what it started, keeps the ports and database it already has, and starts again.
+ *       what it started, keeps the ports and database it already has, and starts again. Without
+ *       <name>, it keeps this worktree's task, or names a new one after the worktree's path.
  *       --client-only starts only the services marked `client`, against the main checkout's other
  *       services, with no database.
  *   node tooling/task-env.mjs stop
  *       Stops what `up` started here; ports, database, and env stay for the next `up`. It signals a
  *       process group only while that group's leader still has the pid AND start time recorded in
  *       .task/pids. A group it can't prove is its own is listed, left alone, and the command fails.
- *   node tooling/task-env.mjs down <name>
+ *   node tooling/task-env.mjs down [<name>]
  *       Stops the task, drops its database, returns the env files to the main checkout's values,
- *       releases its ports, and fails with a list of anything still there. It works from any
- *       checkout for a task whose worktree was deleted without `down`.
+ *       releases its ports, and fails with a list of anything still there. Without <name>, it takes
+ *       down this worktree's task, and succeeds with nothing to do when there is none, so a
+ *       teardown hook can always run it. With <name>, it works from any checkout, including for a
+ *       task whose worktree was deleted without `down`.
  *   node tooling/task-env.mjs list
  *       The tasks this repo has, from every worktree.
  *
@@ -27,7 +30,6 @@
  *   <worktree>/.task/        pids (with start times), task.json (ports, mode), dev.log
  *   <git common dir>/task-env/leases.json   every task's ports, worktree, and database, so names
  *                                           and ports are unique across worktrees
- *   <git common dir>/task-env/lock          held by whichever up/stop/down is running
  *
  * Until `up` runs, a worktree's env files are copies of the main checkout's (worktree-setup.sh), so
  * they name the main checkout's ports and database. App code should call `assertTaskEnvironment`
@@ -40,6 +42,7 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   closeSync,
   existsSync,
@@ -58,10 +61,11 @@ import { createServer } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
+import { withRepoLock } from './repo-lock.mjs'
 import config from './task-env.config.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const USAGE = 'usage: task-env.mjs up <name> [--client-only] | stop | down <name> | list'
+const USAGE = 'usage: task-env.mjs up [<name>] [--client-only] | stop | down [<name>] | list'
 // The name becomes part of database names; 32 keeps `<main>_<name>_copying` under Postgres's 63.
 const NAME_PATTERN = /^[a-z][a-z0-9_]{0,31}$/
 const LOCK_WAIT_SECONDS = Number(process.env.TASK_ENV_LOCK_WAIT_SECONDS) || 600
@@ -441,121 +445,10 @@ function recordLeaders(ctx, name, leaders) {
   }
 }
 
-const ownerOf = (dir) => {
-  const match = /^(\d+) (.+)$/.exec(readFileSync(path.join(dir, 'owner'), 'utf8').trim())
-  return match ? { pid: Number(match[1]), started: match[2] } : undefined
-}
-const sameOwner = (a, b) => Boolean(a && b && a.pid === b.pid && a.started === b.started)
-const isDead = (owner) => startTimeOf(owner.pid) !== owner.started
-
-/** Removes a directory by renaming it aside first, so only this exact directory goes. */
-function removeDir(dir) {
-  const grave = `${dir}.grave-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`
-  renameSync(dir, grave)
-  rmSync(grave, { recursive: true, force: true })
-}
-
-/**
- * Creates `dir` holding an owner file naming `me`, and says whether this process made it. Written
- * aside and renamed into place, so the directory never exists without its owner file.
- */
-function claimDir(dir, me) {
-  const pending = `${dir}.pending-${process.pid}`
-  rmSync(pending, { recursive: true, force: true })
-  mkdirSync(pending)
-  writeFileSync(path.join(pending, 'owner'), `${me.pid} ${me.started}\n`)
-  try {
-    renameSync(pending, dir)
-    return true
-  } catch (err) {
-    rmSync(pending, { recursive: true, force: true })
-    if (!['EEXIST', 'ENOTEMPTY', 'EPERM'].includes(err.code)) throw err
-    return false
-  }
-}
-
-/**
- * Removes `dir` if `stale`, an owner that has died, still holds it, and says whether it did.
- * Recoveries from one dead owner are serialized by a claim directory named for that owner, and the
- * owner is read again under the claim. So a waiter acting on what it saw earlier can't remove a
- * lock that another waiter has since recovered and taken. A claim whose own holder died is
- * recovered the same way.
- */
-function evict(dir, stale, me) {
-  const claim = `${dir}.evict-${stale.pid}-${stale.started.replace(/\W+/g, '_')}`
-  if (!claimDir(claim, me)) {
-    let holder
-    try {
-      holder = ownerOf(claim)
-    } catch {
-      return false // released between our attempt and this read
-    }
-    if (holder && isDead(holder)) evict(claim, holder, me)
-    return false
-  }
-  try {
-    let current
-    try {
-      current = ownerOf(dir)
-    } catch {
-      return false // already gone
-    }
-    if (!sameOwner(current, stale)) return false
-    removeDir(dir)
-    return true
-  } finally {
-    removeDir(claim)
-  }
-}
-
-/**
- * Runs one up/stop/down at a time across every checkout of the repo, so a second `up` sees the
- * first one's ports. The lock is a directory created atomically, holding its owner's pid and start
- * time; a lock whose owner has died is recovered (see evict) and taken.
- */
-async function withLock(ctx, work) {
-  const lock = path.join(ctx.commonDir, 'task-env', 'lock')
-  const me = { pid: process.pid, started: startTimeOf(process.pid) }
-  mkdirSync(path.dirname(lock), { recursive: true })
-  const deadline = Date.now() + LOCK_WAIT_SECONDS * 1000
-
-  for (let announced = false; ; ) {
-    if (claimDir(lock, me)) break
-    let owner
-    try {
-      owner = ownerOf(lock)
-    } catch {
-      continue // released between our attempt and this read
-    }
-    if (owner && isDead(owner)) {
-      // Lets the self-test hold one waiter between seeing a dead owner and recovering the lock.
-      if (Number(process.env.TASK_ENV_TEST_STALE_PAUSE_MS)) {
-        await sleep(Number(process.env.TASK_ENV_TEST_STALE_PAUSE_MS))
-      }
-      if (evict(lock, owner, me)) continue
-      // Another waiter is recovering it, or already has; look again shortly.
-      if (Date.now() > deadline) {
-        fail(`could not recover the task-env lock (${lock}) from pid ${owner.pid}, which died holding it.`)
-      }
-      await sleep(50)
-      continue
-    }
-    if (!announced) {
-      console.log(`Waiting for another task-env command (pid ${owner?.pid})...`)
-      announced = true
-    }
-    if (Date.now() > deadline) fail(`the task-env lock (${lock}) is still held by pid ${owner?.pid}.`)
-    await sleep(200)
-  }
-
-  try {
-    return await work()
-  } finally {
-    try {
-      if (sameOwner(ownerOf(lock), me)) removeDir(lock)
-    } catch {}
-  }
-}
+/** Runs one up/stop/down at a time across every checkout of the repo, so a second `up` sees the
+ * first one's ports. */
+const withLock = (ctx, work) =>
+  withRepoLock('task', ctx.main, work, { waitSeconds: LOCK_WAIT_SECONDS })
 
 // ---------------------------------------------------------------------------------------------
 // Database
@@ -602,6 +495,30 @@ async function copyDatabase(plan) {
 
 // ---------------------------------------------------------------------------------------------
 // Commands
+
+/**
+ * The task name `up` gives a worktree when none is passed: its folder name and a hash of its path,
+ * so two worktrees with the same folder name still differ. Always a usable name.
+ */
+export function taskNameFor(root) {
+  const hash = createHash('sha256').update(root).digest('hex').slice(0, 6)
+  // 32 - "wt_" - "_" - 6 hash characters leaves 22 for the folder name.
+  const slug = path
+    .basename(root)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .slice(0, 22)
+    .replace(/^_+|_+$/g, '')
+  return slug ? `wt_${slug}_${hash}` : `wt_${hash}`
+}
+
+/**
+ * This worktree's task: the env file's task key, or else a lease this worktree holds (an `up` that
+ * failed after leasing but before writing the key). A blank key counts as none.
+ */
+const currentTask = (ctx) =>
+  readEnvFile(path.join(ctx.root, primaryEnvFile()))[config.taskKey] ||
+  Object.entries(readLeases(ctx.commonDir)).find(([, lease]) => lease.worktree === ctx.root)?.[0]
 
 const assertName = (name) => {
   if (!name) fail(`name a task. ${USAGE}`)
@@ -658,16 +575,17 @@ async function waitUntilListening(service, port, leader) {
 const tail = (file, lines) =>
   existsSync(file) ? readFileSync(file, 'utf8').split('\n').slice(-lines).join('\n') : ''
 
-async function up(ctx, name, clientOnly) {
-  assertName(name)
+async function up(ctx, explicitName, clientOnly) {
   if (!ctx.isWorktree) fail('run this in a worktree; the main checkout keeps the main stack.')
+  const name = explicitName ?? currentTask(ctx) ?? taskNameFor(ctx.root)
+  assertName(name)
   // Before anything changes, so a refusal leaves no lease, database, or env file behind.
   assertEnvDestinations(ctx.root, envDestinations())
   const primary = path.join(ctx.root, primaryEnvFile())
   if (!existsSync(primary)) fail(`this worktree has no ${primaryEnvFile()}; run tooling/worktree-setup.sh.`)
 
   const leases = readLeases(ctx.commonDir)
-  const current = readEnvFile(primary)[config.taskKey]
+  const current = currentTask(ctx)
   if (current && current !== name) {
     fail(`this worktree is task "${current}"; run \`task-env.mjs down ${current}\` first.`)
   }
@@ -803,17 +721,19 @@ async function stop(ctx) {
     const pids = membersOf(survivors, processTable()).map((row) => row.pid)
     fail(`process groups ${survivors.map((l) => l.pid).join(', ')} are still running (pid ${pids.join(', ')}); this could not stop them or prove they are this task's.`)
   }
-  console.log('Stopped what this worktree started. `up <name>` starts it again.')
+  console.log('Stopped what this worktree started. `up` starts it again.')
 }
 
-async function down(ctx, name) {
+async function down(ctx, explicitName) {
+  if (explicitName === undefined && !ctx.isWorktree) fail(`name the task to take down. ${USAGE}`)
+  const name = explicitName ?? currentTask(ctx)
+  if (!name) return console.log('This worktree has no task; nothing to take down.')
   assertName(name)
   const leases = readLeases(ctx.commonDir)
   const holder = holderElsewhere(ctx, name, leases)
   if (holder) fail(`task "${name}" belongs to the worktree at ${holder}; run down there.`)
   const lease = leases[name]
-  const isHere =
-    ctx.isWorktree && readEnvFile(path.join(ctx.root, primaryEnvFile()))[config.taskKey] === name
+  const isHere = ctx.isWorktree && currentTask(ctx) === name
   // The worktree the task ran in; may no longer exist.
   const worktree = isHere ? ctx.root : lease?.worktree
   const clientOnly = Boolean(lease?.clientOnly)
@@ -926,7 +846,7 @@ export function assertTaskEnvironment(from = process.cwd()) {
   if (!ctx.isWorktree) return
   if (!readEnvFile(path.join(ctx.root, primaryEnvFile()))[config.taskKey]) {
     throw new Error(
-      `this worktree has no task environment, so its env still points at the main checkout. Run \`node tooling/task-env.mjs up <name>\` first.`,
+      `this worktree has no task environment, so its env still points at the main checkout. Run \`node tooling/task-env.mjs up\` first.`,
     )
   }
 }

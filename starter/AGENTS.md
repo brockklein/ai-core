@@ -42,7 +42,7 @@ The most common defect is a change that works on the path you tested and is miss
 ## Working locally
 
 - [[FILL: the task runner and how to list its tasks (e.g. "`mise tasks` lists them with their usage"). ]]
-- In a worktree, run `[[FILL: task runner]] task -- up <name>` before anything touches a database: it gives the worktree its own ports, database copy, and services. `[[FILL: task runner]] dev:status` shows what runs where.
+- In a worktree, run `[[FILL: task runner]] task -- up` before anything touches a database: it gives the worktree its own ports, database copy, and services. `[[FILL: task runner]] dev:status` shows what runs where. The worktree's teardown takes the stack down when its thread settles.
 - [[FILL: how to query the local database (ideally an MCP tool scoped to this checkout's database).]]
 - [[FILL: how to run one test, per language.]]
 - `[[FILL: task runner]] check` runs the checks a change needs. [[FILL: list the guards it runs beyond lint, types, and tests, so agents know a red check can come from them.]]
@@ -54,10 +54,10 @@ The most common defect is a change that works on the path you tested and is miss
 ## Workflow
 
 - **Track work in [[FILL: tracker and project key]]**, through the [[FILL: tracker]] skill. Start an issue with `[[FILL: task runner]] tracker -- start <KEY>`, and read every comment: the comments are part of the brief. When you mention an issue to [[FILL: owner]], link it and give its title.
-- **Commit and push finished work straight to `[[FILL: integration branch]]`.** Use a branch only for a staged series. The pre-push hook checks commit subjects and runs `[[FILL: task runner]] check` on a push to `[[FILL: integration branch]]`, and refuses the push when a check fails, so run the check before you commit.
+- **Land finished work on `[[FILL: integration branch]]` with `[[FILL: task runner]] land`.** Exit 3 means it rebased onto new work without pushing: rerun the check, then run `land` again. The pre-push hook checks commit subjects and runs `[[FILL: task runner]] check`, so run the check before you commit.
 - **Commit subjects are `<KEY>: <subject>` or `<area>: <subject>`**, with a lowercase area. Only a `<KEY>:` subject moves its issue.
 - **Context changes go on their own `context/<topic>` branch**, as a pull request against `[[FILL: integration branch]]` for [[FILL: owner]] to review. Context is any `*.md` file and anything under `.agents/`, `.claude/`, or `.codex/`. Code that depends on a context change waits until that PR merges, then rebases and lands.
-- **Before committing a change you made outside the orchestrate skill**, use `delegate_task` for an adversarial review by a model from the other lab: OpenAI reviews Anthropic-written changes, and Anthropic reviews OpenAI-written changes. Choose the angles from the change's scope. Resolve or answer every finding before committing.
+- **Review every change with the `review-loop` skill before you land it.** A model from the other lab reviews it, and you resolve or answer every finding. To take an issue from start to landed unattended, a person runs the `full-send` skill.
 - **Verify a change live** with the [[FILL: drive skill per surface]] skill.
 - [[FILL: promotion to the shared test environment, and what else ships with it (e.g. a mobile test build).]]
 

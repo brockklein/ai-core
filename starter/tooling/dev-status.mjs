@@ -80,7 +80,7 @@ function report() {
 
   const env = readEnvFile(path.join(root, primaryEnvFile()))
   const task = env[config.taskKey]
-  console.log(`Task: ${task || 'none (`node tooling/task-env.mjs up <name>` in a worktree)'}`)
+  console.log(`Task: ${task || 'none (`node tooling/task-env.mjs up` in a worktree)'}`)
   if (config.database) {
     const url = env[config.database.urlKey]
     const name = attempt(() => config.database.nameOf(url), undefined)

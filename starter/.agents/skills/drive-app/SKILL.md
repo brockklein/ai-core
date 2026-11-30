@@ -7,11 +7,11 @@ description: [[FILL: "Driving the <app> <surface> locally in <browser or device 
 
 # Drive [[FILL: app and surface]]
 
-## 1. Start from your assignment
+## 1. Find your stack
 
-You have an environment (a worktree with its own stack, or the main stack) and, for a device surface, a device. If nobody assigned you an environment, start one with `[[FILL: task runner]] task -- up <name>`. `[[FILL: task runner]] dev:status` shows what runs where.
+You work in a worktree with its own stack, or in the main checkout against the main stack. `[[FILL: task runner]] dev:status` shows what runs where. If your brief names URLs and ports, use those. Otherwise, in a worktree whose stack is not running, start it with `[[FILL: task runner]] task -- up`.
 
-Reseed fixtures with `[[FILL: the seed command]]` only on a database your assignment owns.
+Reseed fixtures with `[[FILL: the seed command]]` only on a database this worktree owns.
 
 ## 2. Launch
 
@@ -19,7 +19,7 @@ Reseed fixtures with `[[FILL: the seed command]]` only on a database your assign
 
 ## 3. Open it
 
-<!-- FILL: Pick the driving tool and keep its recipe here. With T3 Code: the preview browser (`preview_status`, `preview_open` with an isolated profile and `reuseExistingTab: false`, `preview_resize`, `preview_evaluate`, `preview_act`, `t3_preview_close`) or the device tools (`device_list`, `device_open` with `hostId` and `deviceId`, then the `agent-device` command it returns). Elsewhere: `playwright-cli` or Playwright MCP for a browser, the platform's automation tool for a device. Whatever the tool, open an isolated session so you inherit no other agent's login or local data, and claim a device only when your brief assigns it. -->
+<!-- FILL: Pick the driving tool and keep its recipe here. With T3 Code: the preview browser (`preview_status`, `preview_open` with an isolated profile and `reuseExistingTab: false`, `preview_resize`, `preview_evaluate`, `preview_act`, `t3_preview_close`) or the device tools (`device_list`, `device_open` with `hostId` and `deviceId`, then the `agent-device` command it returns). Elsewhere: `playwright-cli` or Playwright MCP for a browser, the platform's automation tool for a device. Whatever the tool, open an isolated session so you inherit no other agent's login or local data. Claim a free device through the device tools; a device that reports it is in use belongs to another thread, so choose another. -->
 
 [[FILL: the opening steps, including viewport or device profile.]]
 
@@ -35,7 +35,7 @@ The test is done when you hold a screenshot or snapshot that shows the changed b
 
 ## 6. Tear down
 
-[[FILL: close the tab or device session you opened, and stop only the processes you started. Leave `task down` to whoever started the stack.]]
+[[FILL: close the tab or device session you opened, and stop only the processes you started.]] Leave the stack running: the worktree's teardown takes it down when the thread settles.
 
 ## QA an issue
 

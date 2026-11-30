@@ -46,7 +46,7 @@ An optional owner's note near the top, in the owner's own voice, can carry the v
 - First-time setup. It goes in `docs/operations/first-time-setup.md`, reached from the index only when someone sets up a machine.
 - Detail only some tasks need, such as auth internals or a legacy migration. It goes in an internals doc.
 - Rules for one directory. They go in that directory's `AGENTS.md`.
-- Procedures for worktrees and parallel work. They live in the orchestrate skill.
+- Procedures for worktrees and parallel work. They live in the tools and the full-send skill.
 - Descriptions of what a command prints or does. The agent sees that when it runs the command.
 - Product, support, and business notes that don't change how code gets written.
 

@@ -39,7 +39,7 @@ chmod +x "$bin/psql"
 
 echo "Setting up $repo"
 mkdir -p "$repo/tooling/mcp"
-cp "$tooling/task-env.mjs" "$repo/tooling/"
+cp "$tooling/task-env.mjs" "$tooling/repo-lock.mjs" "$repo/tooling/"
 cp "$tooling/mcp/db-server.mjs" "$tooling/mcp/db-targets.mjs" "$repo/tooling/mcp/"
 cat >"$repo/tooling/task-env.config.mjs" <<EOF
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'

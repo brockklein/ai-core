@@ -58,7 +58,7 @@ status() { node tooling/dev-status.mjs; }
 echo "Setting up $repo"
 mkdir -p "$repo/tooling" "$dbs/main"
 echo "precious" >"$dbs/main/rows"
-cp "$here/task-env.mjs" "$here/dev-status.mjs" "$here/worktree-setup.sh" "$repo/tooling/"
+cp "$here/task-env.mjs" "$here/repo-lock.mjs" "$here/dev-status.mjs" "$here/worktree-setup.sh" "$here/worktree-teardown.sh" "$repo/tooling/"
 cat >"$repo/tooling/task-env.config.mjs" <<'EOF'
 import { cpSync, existsSync, renameSync, rmSync } from 'node:fs'
 import path from 'node:path'
@@ -166,33 +166,14 @@ ln -s "$repo/tooling" "$tmp/tooling-link"
 expect 0 "runs when invoked through a symlinked path" "alpha" "$repo" node "$tmp/tooling-link/task-env.mjs" list
 
 echo "lock"
-lock="$repo/.git/task-env/lock"
-sleep 300 &
+(cd "$repo" && exec node tooling/repo-lock.mjs task -- sleep 300 >/dev/null 2>&1) &
 holder=$!
-disown "$holder"
 strays+=("$holder")
-mkdir "$lock"
-echo "$holder $(LC_ALL=C TZ=UTC ps -o lstart= -p "$holder" | sed 's/^ *//;s/ *$//')" >"$lock/owner"
-expect 1 "waits on a live holder, then gives up naming it" "still held by pid $holder" "$a" env TASK_ENV_LOCK_WAIT_SECONDS=1 node tooling/task-env.mjs stop
-kill "$holder"
-expect 0 "takes over a lock whose holder died" "Stopped" "$d" task stop
-check "lock released after a command" "[ ! -e $lock ]"
-# Two waiters find the same dead owner. The first recovers the lock and holds it for a whole up
-# (worktree c's service takes a second to listen); the second, held between seeing the dead owner
-# and recovering, must then wait for the first instead of taking the lock from it.
-sed -i.bak 's/"exec node -e/"sleep 1; exec node -e/' "$c/tooling/task-env.config.mjs" && rm "$c/tooling/task-env.config.mjs.bak"
-sleep 300 &
-holder=$!
-disown "$holder"
-mkdir "$lock"
-echo "$holder $(LC_ALL=C TZ=UTC ps -o lstart= -p "$holder" | sed 's/^ *//;s/ *$//')" >"$lock/owner"
-kill "$holder"
-(cd "$c" && task up gamma >"$tmp/race-a.out" 2>&1; echo $? >"$tmp/race-a.status") &
-(cd "$d" && TASK_ENV_TEST_STALE_PAUSE_MS=400 task stop >"$tmp/race-d.out" 2>&1; echo $? >"$tmp/race-d.status") &
-wait
-check "concurrent stale-lock recovery: both commands succeed" "[ \"\$(cat $tmp/race-a.status)\$(cat $tmp/race-d.status)\" = 00 ]"
-check "concurrent stale-lock recovery: the second waits for the first's fresh lock" "grep -q 'Waiting for another task-env command' $tmp/race-d.out"
-check "concurrent stale-lock recovery: lock released, no recovery leftovers" "[ -z \"\$(ls $repo/.git/task-env | grep -v leases.json)\" ]"
+sleep 0.7
+expect 1 "waits on a live holder, then gives up naming it" "still held by pid" "$a" env TASK_ENV_LOCK_WAIT_SECONDS=1 node tooling/task-env.mjs stop
+kill -9 "$holder"
+wait "$holder" 2>/dev/null
+expect 0 "runs as soon as the holder dies" "Stopped" "$d" task stop
 
 # ---------------------------------------------------------------------------------------------
 echo "stop"
@@ -226,6 +207,58 @@ check ".env back to the main checkout's values" \
   "[ \"\$(envval $a PORT)\" = $main_port ] && [ \"\$(envval $a MAILER)\" = smtp ] && [ -z \"\$(envval $a TASK_ENV)\" ] && [ \"\$(envval $a DATABASE_URL)\" = file://$dbs/main ]"
 check ".task removed" "[ ! -e $a/.task ]"
 expect 1 "app guard refuses again after down" "no task environment" "$a" node -e "$guard"
+
+echo "names from the worktree"
+expect 0 "up with no name names the task after the worktree" "Task wt_wt_a_[0-9a-f]{6} is up" "$a" task up
+derived="$(envval "$a" TASK_ENV)"
+expect 0 "up with no name keeps the worktree's task" "Task $derived is up" "$a" task up
+expect 0 "down with no name takes down the worktree's task" "Task $derived is down" "$a" task down
+expect 0 "down with no name and no task does nothing" "has no task" "$a" task down
+expect 1 "down with no name refuses in the main checkout" "name the task" "$repo" task down
+printf 'TASK_ENV=\n' >>"$a/.env"
+expect 0 "a blank task key counts as no task" "Task $derived is up" "$a" task up
+sed -i.bak '/^TASK_ENV=/d' "$a/.env" && rm "$a/.env.bak"
+expect 0 "down with no name finds a task by its lease when the env lost the key" "Task $derived is down" "$a" task down
+check "and releases that lease" "! grep -q $derived $repo/.git/task-env/leases.json"
+check "the derived task's database is gone" "[ ! -e $dbs/main_$derived ]"
+
+echo "worktree-teardown.sh"
+serve() { # serve <dir> <port>: a stray listener whose working directory is <dir>
+  (cd "$1" && exec node -e "require('http').createServer((q, s) => s.end('x')).listen($2)") >/dev/null 2>&1 &
+  strays+=("$!")
+  disown "$!"
+  for _ in $(seq 1 50); do listening "$2" && break; sleep 0.1; done
+}
+expect 0 "does nothing in the main checkout" "main checkout" "$repo" bash tooling/worktree-teardown.sh
+expect 0 "runs on a worktree that never started anything" "nothing from this worktree is left" "$a" bash tooling/worktree-teardown.sh
+expect 0 "up before teardown" "is up" "$a" task up
+port_a="$(envval "$a" PORT)"
+mkdir -p "$a/sub"
+serve "$a/sub" "$((pool_first - 3))"
+serve "$tmp" "$((pool_first - 4))"
+(cd "$repo" && git worktree add -q "$a/nested" -b nested >/dev/null 2>&1)
+serve "$a/nested" "$((pool_first - 5))"
+mkdir "$a/other-repo" && git -C "$a/other-repo" init -q
+serve "$a/other-repo" "$((pool_first - 6))"
+# lsof shows a newline in a path as a literal \n, which here also names an ordinary directory.
+odd="$a/x"$'\n'"y" decoy="$a/x\ny"
+mkdir "$odd" "$decoy" && git -C "$odd" init -q
+serve "$odd" "$((pool_first - 7))"
+expect 0 "tears the worktree down" "nothing from this worktree is left" "$a" bash tooling/worktree-teardown.sh
+check "the task is down" "[ -z \"\$(envval $a TASK_ENV)\" ] && ! listening $port_a"
+check "a stray listener inside the worktree is stopped" "! listening $((pool_first - 3))"
+check "a listener outside the worktree is left alone" "listening $((pool_first - 4))"
+check "a listener in a worktree nested inside it is left alone" "listening $((pool_first - 5))"
+check "a listener in a repo nested inside it is left alone" "listening $((pool_first - 6))"
+check "a listener whose path lsof escapes is left alone" "listening $((pool_first - 7))"
+rm -rf "$a/other-repo" "$odd" "$decoy"
+(cd "$repo" && git worktree remove --force "$a/nested")
+expect 0 "up, then stop, before a stray takes the task's port" "is up" "$a" task up
+port_a="$(envval "$a" PORT)"
+(cd "$a" && task stop >/dev/null 2>&1)
+serve "$a/sub" "$port_a"
+expect 0 "teardown takes the task down after stopping a stray on its port" "nothing from this worktree is left" "$a" bash tooling/worktree-teardown.sh
+check "the task's lease is released" "! grep -q wt_wt_a_ $repo/.git/task-env/leases.json"
 
 echo "orphans and deleted worktrees"
 mkdir "$dbs/main_orphan"

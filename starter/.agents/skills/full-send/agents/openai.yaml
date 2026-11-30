@@ -1,0 +1,5 @@
+interface:
+  display_name: 'Full send'
+  short_description: 'Take one issue from start to landed, unattended'
+policy:
+  allow_implicit_invocation: false

@@ -1,6 +1,6 @@
 # Agent-ready project starter
 
-This repo is a recipe, not an app. It packages a way of setting up a codebase so AI coding agents can work in it well and in parallel: context files, tools for agents, isolated environments per worktree, reusable skills, and an orchestration workflow. [README.md](README.md) explains the approach for people. `starter/` holds the files that get copied into a project and filled in.
+This repo is a recipe, not an app. It packages a way of setting up a codebase so AI coding agents can work in it well and in parallel: context files, tools for agents, isolated environments per worktree, reusable skills, and a workflow where one agent takes an issue from start to landed. [README.md](README.md) explains the approach for people. `starter/` holds the files that get copied into a project and filled in.
 
 ## If you were asked to set up another project with this
 
