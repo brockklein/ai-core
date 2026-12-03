@@ -21,6 +21,7 @@ The user invoked `full-send` because they are away from this thread and want you
      - `[[FILL: task runner]] task -- up` gives this worktree its own ports, its own copy of the main database, and its services. Use it for [[FILL: the change types that need their own database, e.g. "server changes, migrations, and anything that writes data"]].
      - `[[FILL: task runner]] task -- up --client-only` starts only the client, against the main checkout's backend. Use it only when verification reads data, or writes only to accounts no other thread uses.
    - Gather [Proof](#proof), and run `[[FILL: task runner]] check` until it passes.
+   - Each time you decide something on the user's behalf, add it to a running list in a file outside the worktree, with the reason. Step 6 reports from that file, so the list survives context compaction.
 3. **Review** with the [review-loop](../review-loop/SKILL.md) skill. Done when it reports agreement.
 4. **Verify independently** when runtime, UI, or data behavior changed. Skip this step for a docs-only, tooling-only, or pure-refactor change.
    - Start the stack if it is not running, and dispatch one fresh `delegate_task` (`role: "test"`, `mode: "async"`, `isolation: "shared"`) on [[FILL: the verifier model, e.g. "the strongest model from the lab that did not write the change"]].
@@ -28,6 +29,7 @@ The user invoked `full-send` because they are away from this thread and want you
      - leave the code under test unchanged;
      - use the running app per [[FILL: the drive skill for each surface, e.g. "`<app>-web` for the browser and `<app>-mobile` for iOS and Android"]], and try to break the change;
      - walk [Hit every surface](../../../AGENTS.md#hit-every-surface) and report which entries applied and what it saw;
+     - list in its result each decision it made on the user's behalf, with the reason;
      - keep shell commands inside the worktree, and drive the app only through T3's `preview_*` and `device_*` tools, because anything that raises an approval prompt stalls an unattended run.
 
      A sign-in wall means blocked, not passed.
@@ -39,7 +41,7 @@ The user invoked `full-send` because they are away from this thread and want you
    - Confirm the issue moved to [[FILL: the status a landing sets, e.g. "Dev Complete"]], and write the QA comment, per the [tracker](../issue-tracker/SKILL.md) skill.
 6. **Report and settle.**
    - Close each browser tab and device session you opened.
-   - In your final message, report: the issue link and title, the landed commit and any context pull request, your Proof, the review-loop summary, the verification results for each Hit every surface entry, and every decision you or your subagents made on the user's behalf.
+   - In your final message, report: the issue link and title, the landed commit and any context pull request, your Proof, the review-loop summary, the verification results for each Hit every surface entry, and every decision from your running list and from the verifier's result.
    - When everything has landed and nothing needs the user, call `t3_thread_organize` with `action: "settle"`. Settling runs `tooling/worktree-teardown.sh`, which takes down this worktree's task stack and stops every server still listening from it. Leave the thread active while you are blocked, or while code waits on a context pull request.
 
 ## Proof
@@ -63,7 +65,7 @@ Ask only when you cannot continue safely alone:
 - A rebase conflict or migration collision has no safe resolution without a person.
 - The next step deploys to production, changes production data, deletes user data, force-pushes a shared branch, or acts outside this repo and this issue.
 
-Decide everything else with sensible defaults, and list those decisions in your final report. When a usage limit stops you, wait it out and continue.
+Decide everything else with sensible defaults, record each one in your running list as you make it, and report the list at the end. When a usage limit stops you, wait it out and continue.
 
 ## Shared resources
 
