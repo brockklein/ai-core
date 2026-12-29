@@ -1,0 +1,5 @@
+interface:
+  display_name: 'Next up'
+  short_description: 'Pick what to dispatch, review, or decide next'
+policy:
+  allow_implicit_invocation: false

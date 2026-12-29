@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>
+*{box-sizing:border-box}body{margin:0;font-family:var(--font-sans);font-size:14px;line-height:1.4;color:var(--foreground)}
+.r{display:grid;grid-template-columns:1.05fr 1.25fr 18px .95fr;gap:12px;align-items:center;padding:16px 0;border-top:1px solid var(--border)}
+.h{padding:0 0 8px;border:0;font-size:12px;color:var(--muted-foreground)}
+.do{border-left:4px solid var(--k);padding-left:12px}
+.k{font-size:12px;font-weight:600;color:var(--k)}.t{font-size:16px;font-weight:600;line-height:1.3}
+.n{font-size:12px;color:var(--muted-foreground)}
+.dispatch{--k:var(--success)}.review{--k:var(--info)}.decide{--k:var(--warning)}
+.o{border:1px solid var(--border);border-radius:var(--radius);padding:7px 10px;background:var(--card)}
+.o+.o,.c+.c{margin-top:8px}.o.pick{border:2px solid var(--k)}
+.a{color:var(--muted-foreground);font-size:18px;text-align:center}
+.c{border:1px dashed var(--border);border-radius:var(--radius);padding:7px 10px}
+.c.gap .n{color:var(--destructive)}
+@media(max-width:560px){.r{grid-template-columns:1fr;gap:10px}.h{display:none}.a{transform:rotate(90deg)}}
+</style></head><body>
+<!-- Example content from an invented library app. Replace all of it.
+     Add class "gap" to an opened-up item that has no issue, and "pick" to the option you recommend. -->
+<div class="r h"><div>Do this</div><div>What it comes down to</div><div></div><div>What it opens up</div></div>
+<div class="r dispatch">
+ <div class="do"><div class="k">1 · Dispatch</div><div class="t">Let members search by subject</div><div class="n">LIB-7 · needs only your approval</div></div>
+ <div><div class="o"><b>Members get</b> every gardening book, not just titles that say "gardening"</div><div class="o"><b>Risk:</b> books with no subject stay hidden</div></div>
+ <div class="a">→</div>
+ <div><div class="c">Suggested reading lists<div class="n">LIB-15</div></div></div>
+</div>
+<div class="r review">
+ <div class="do"><div class="k">2 · Review</div><div class="t">Sign in with a real library card</div><div class="n">LIB-20 · never tried with a real card</div></div>
+ <div><div class="o"><b>Are lost cards refused?</b> Try one old card and one lost card</div></div>
+ <div class="a">→</div>
+ <div><div class="c">Members see their own loans<div class="n">LIB-21</div></div></div>
+</div>
+<div class="r decide">
+ <div class="do"><div class="k">3 · Decide</div><div class="t">Can a member renew a book someone else is waiting for?</div><div class="n">LIB-12</div></div>
+ <div><div class="o pick"><b>A. No, it comes back</b> (my pick)<br>6 of 40 people wait over a month</div><div class="o"><b>B. Yes, as today</b><br>24 of 40 wait over a month</div></div>
+ <div class="a">→</div>
+ <div><div class="c gap">One page that shows what is late<div class="n">No issue yet</div></div><div class="c">Late fees<div class="n">LIB-18</div></div></div>
+</div>
+</body></html>

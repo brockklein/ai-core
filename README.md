@@ -45,7 +45,7 @@ The principles below transfer to any project. The files in `starter/` are one im
 | [`guides/`](guides/) | The reasoning behind each part, and how to build it for a different stack. |
 | [`starter/AGENTS.md`](starter/AGENTS.md) | The always-loaded context template. |
 | [`starter/docs/`](starter/docs/) | The docs index, glossary, and first-time setup runbook templates. |
-| [`starter/.agents/skills/`](starter/.agents/skills/) | Six generic skills to copy unchanged, and four templates to fill. |
+| [`starter/.agents/skills/`](starter/.agents/skills/) | Seven generic skills to copy unchanged, and four templates to fill. |
 | [`starter/tooling/`](starter/tooling/) | Working scripts: worktree setup and teardown, the environment manager, the landing command, a repo-wide lock, a status command, git hooks, Markdown and config checks, and the wizard library. |
 | [`starter/.claude/`, `.codex/`, `.mcp.json`, `t3.json`](starter/) | Harness config: the skills symlink, permission guardrails, the MCP servers both harnesses share, and the worktree scripts T3 Code runs. |
 | [`scripts/check-fill-markers.sh`](scripts/check-fill-markers.sh) | Lists every placeholder still unfilled. The adoption is done when it lists none. |
@@ -105,7 +105,7 @@ When a fix removes a trap, delete the instruction it made unnecessary.
 
 ### Skills
 
-**Copy skills that are generic. Write the project-specific ones from a template.** Six skills here apply to any project: writing for agents, writing for humans, diagnosing bugs, grilling a plan, prototyping, and building human-run wizards. Four are templates: full send, the review loop, driving the running app, and the issue tracker.
+**Copy skills that are generic. Write the project-specific ones from a template.** Seven skills here apply to any project: writing for agents, writing for humans, diagnosing bugs, grilling a plan, prototyping, building human-run wizards, and choosing what needs your attention next. Four are templates: full send, the review loop, driving the running app, and the issue tracker.
 
 **Domain skills leave the environment to the tools.** A skill that drives the app uses the stack it finds, or starts it with `task up`. Teardown belongs to the worktree's teardown script, so no skill needs to say when to run it.
 

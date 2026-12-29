@@ -21,6 +21,7 @@ For Codex, `agents/openai.yaml` in the skill folder sets the display name and tu
 | [grilling](../starter/.agents/skills/grilling/SKILL.md) | User | Stress-test a plan by working its design tree in rounds, with a recommended answer for each question. |
 | [prototype](../starter/.agents/skills/prototype/SKILL.md) | User | Throwaway code that answers one design question: a logic walkthrough in one HTML file, or several UI variants on one route. |
 | [wizard](../starter/.agents/skills/wizard/SKILL.md) | Model | Generates an interactive bash wizard for steps only a person can do. See below. |
+| [next-up](../starter/.agents/skills/next-up/SKILL.md) | User | Recommends the next issue to dispatch, work to review, and decision to make, in one picture, then acts on the choice. |
 
 `writing-for-humans` has one section to fill: the project's QA surfaces.
 

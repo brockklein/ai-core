@@ -17,18 +17,21 @@ We recommend [T3 Code](https://t3.codes). It does all five things natively:
 - The question tool reaches the person with the question and the options, and the thread waits for the answer.
 - The preview browser (`preview_*` tools) drives web pages in isolated profiles. The device tools (`device_list`, `device_open`, `device_screenshot`, `device_close`) hand out simulators and emulators, and a person can watch them in the Device panel.
 - `link_pull_request` and `watch_pull_request` tie pull requests to the thread that made them.
+- `t3_thread_launch` starts a new top-level thread, and `html_preview` and `html_render` show a page inside the thread. The next-up skill uses both.
 
-The full-send and review-loop skills in `starter/` name these tools directly, because tool names are leading words an agent acts on reliably.
+The full-send, review-loop, and next-up skills in `starter/` name these tools directly, because tool names are leading words an agent acts on reliably.
 
 ## Using another harness
 
-The principles still hold. Map each capability to what your harness offers, and replace every T3 tool name in the adopted files with yours: the full-send and review-loop skills, and the drive skills.
+The principles still hold. Map each capability to what your harness offers, and replace every T3 tool name in the adopted files with yours: the full-send, review-loop, and next-up skills, and the drive skills.
 
 | Capability | T3 Code | Typical alternatives |
 | --- | --- | --- |
 | Dispatch a child agent | `delegate_task` | Claude Code `Agent` tool; Codex `spawn_agent`; a CLI started in the background (`claude -p`, `codex exec`) |
 | Child on another lab's model | `delegate_task` with a target provider | Start the other lab's CLI as a process and read its output |
 | Thread in its own worktree | `t3.json` with `defaultThreadEnvMode: "worktree"` and `runOnWorktreeCreate` | `git worktree add`, then run `tooling/worktree-setup.sh` yourself before starting the agent |
+| Start a separate thread | `t3_thread_launch` | Give the person the message to paste into a new session |
+| Show a picture in the thread | `html_preview`, `html_render` | A Markdown table |
 | Teardown when the work is done | `runOnSettle` in `t3.json`, fired by `t3_thread_organize` | Run `tooling/worktree-teardown.sh` yourself, as the last step of the procedure |
 | Ask the person while they are away | The question tool | A notification hook, or a questions file the person reads when they return |
 | Drive a browser | `preview_*` tools | `playwright-cli`, Playwright MCP |
